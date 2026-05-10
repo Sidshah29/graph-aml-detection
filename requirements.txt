@@ -1,0 +1,12 @@
+networkx>=3.2.1
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+xgboost>=2.0.0
+torch>=2.2.0
+torch-geometric>=2.5.0
+optuna>=3.6.0
+streamlit>=1.32.0
+neo4j>=5.18.0
+matplotlib>=3.8.0
+shap>=0.45.0
