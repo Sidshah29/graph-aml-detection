@@ -21,13 +21,13 @@ import pandas as pd
 logger = logging.getLogger(__name__)
 
 CYPHER_QUERIES = """// Top-scored accounts and their direct counterparties
-MATCH (a:Account) WHERE a.score_gnn_sage > 0.9
+MATCH (a:Account) WHERE a.score_gnn_gat > 0.9
 MATCH (a)-[t:TRANSFER]-(b:Account)
 RETURN a, t, b LIMIT 300;
 
 // Directed cycles of length 3-6 among high-risk accounts (round-tripping)
 MATCH p = (a:Account)-[:TRANSFER*3..6]->(a)
-WHERE a.score_gnn_sage > 0.7 AND all(n IN nodes(p) WHERE n.score_gnn_sage > 0.3)
+WHERE a.score_gnn_gat > 0.7 AND all(n IN nodes(p) WHERE n.score_gnn_gat > 0.3)
 RETURN p LIMIT 25;
 
 // Scatter-gather: one source reaching one destination through >= 4 distinct intermediaries
@@ -42,7 +42,7 @@ MATCH (a:Account)-[t:TRANSFER]->()
 WHERE 9000 <= t.amount_usd < 10000
 WITH a, count(t) AS near
 WHERE near >= 3
-RETURN a.account_id, near, a.score_gnn_sage ORDER BY near DESC;
+RETURN a.account_id, near, a.score_gnn_gat ORDER BY near DESC;
 """
 
 

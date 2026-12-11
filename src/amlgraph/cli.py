@@ -4,7 +4,8 @@
     amlgraph prepare      --config configs/default.yaml        # data + graph + features
     amlgraph benchmark    --config configs/default.yaml        # full model comparison + report
     amlgraph explain      --run artifacts/sim-20k --account 123
-    amlgraph top          --run artifacts/sim-20k --model gnn_sage -n 20
+    amlgraph top          --run artifacts/sim-20k --model gnn_gat -n 20
+    amlgraph report       --run artifacts/sim-20k
     amlgraph export-neo4j --run artifacts/sim-20k
     amlgraph download-ibm --dest data/raw
 
@@ -59,6 +60,12 @@ def cmd_benchmark(args: argparse.Namespace) -> None:
     print((cfg.run_dir / "report.md").read_text(encoding="utf-8"))
     best = max(metrics["summary"], key=lambda m: metrics["summary"][m]["pr_auc"]["mean"])
     logger.info("Best model by PR-AUC: %s", best)
+
+
+def cmd_report(args: argparse.Namespace) -> None:
+    from amlgraph.evaluation.report import rebuild_report
+
+    print(rebuild_report(args.run))
 
 
 def cmd_explain(args: argparse.Namespace) -> None:
@@ -124,16 +131,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-ablations", action="store_true")
     p.set_defaults(func=cmd_benchmark)
 
+    p = sub.add_parser("report", help="re-render report.md and figures of a finished run")
+    p.add_argument("--run", required=True)
+    p.set_defaults(func=cmd_report)
+
     p = sub.add_parser("explain", help="case file for one account")
     p.add_argument("--run", required=True)
     p.add_argument("--account", type=int, required=True)
-    p.add_argument("--model", default="gnn_sage")
+    p.add_argument("--model", default="gnn_gat")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_explain)
 
     p = sub.add_parser("top", help="highest-scored accounts (the alert queue)")
     p.add_argument("--run", required=True)
-    p.add_argument("--model", default="gnn_sage")
+    p.add_argument("--model", default="gnn_gat")
     p.add_argument("--split", default="test", choices=["train", "val", "test", "all"])
     p.add_argument("-n", type=int, default=20)
     p.set_defaults(func=cmd_top)

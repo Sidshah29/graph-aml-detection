@@ -64,7 +64,7 @@ def _fig_pr(scores: dict[str, np.ndarray], y: np.ndarray, split: NodeSplit, path
     ax.set_ylim(0, 1.02)
     ax.set_title("Precision-recall on held-out accounts (seed 0)", color=INK, fontsize=11, loc="left")
     _style(ax)
-    ax.legend(frameon=False, fontsize=8, loc="upper right")
+    ax.legend(frameon=False, fontsize=8, loc="lower left", bbox_to_anchor=(0.47, 0.19))
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
@@ -83,11 +83,12 @@ def _fig_recall_at_fpr(summary: dict, fprs: list[float], path: Path) -> None:
         ax.errorbar(pos, means, yerr=stds, fmt="none", ecolor=INK2, elinewidth=1, capsize=2)
     ax.set_xticks(x, [f"FPR ≤ {f:.0%}" for f in fprs])
     ax.set_ylabel("Recall of laundering accounts", color=INK)
-    ax.set_ylim(0, 1)
-    ax.set_title("Recall at fixed alert budgets (mean ± sd over seeds)", color=INK, fontsize=11, loc="left")
+    ax.set_ylim(0, 1.05)
+    ax.set_title("Recall at fixed alert budgets (mean ± sd over seeds)", color=INK, fontsize=11, loc="left", pad=26)
     _style(ax)
     ax.grid(axis="x", visible=False)
-    ax.legend(frameon=False, fontsize=8, ncol=3, loc="upper left")
+    ax.legend(frameon=False, fontsize=8, ncol=len(models), loc="lower left", bbox_to_anchor=(0, 1.0),
+              handlelength=1.2, columnspacing=1.0, borderaxespad=0.2)
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
@@ -156,6 +157,18 @@ def _fig_training(history: dict[str, list[dict]], path: Path) -> None:
 def _fmt(summary: dict, m: str, key: str) -> str:
     v = summary[m][key]
     return f"{v['mean']:.3f} ± {v['std']:.3f}"
+
+
+def rebuild_report(run_dir: str | Path) -> Path:
+    """Re-render report.md and figures from a finished run's saved artifacts (no retraining)."""
+    import json
+
+    run_dir = Path(run_dir)
+    metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+    frame = pd.read_parquet(run_dir / "scores.parquet")
+    scores = {c.removeprefix("score_"): frame[c].to_numpy() for c in frame.columns if c.startswith("score_")}
+    split = NodeSplit(*(np.flatnonzero(frame["split"].to_numpy() == s) for s in ("train", "val", "test")))
+    return write_report(metrics, scores, frame["label"].to_numpy(), split, run_dir)
 
 
 def write_report(metrics: dict, scores: dict[str, np.ndarray], y: np.ndarray, split: NodeSplit, run_dir: Path) -> Path:

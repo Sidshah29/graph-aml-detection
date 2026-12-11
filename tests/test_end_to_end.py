@@ -44,7 +44,7 @@ def test_case_file_and_export(run):
     assert case.narrative and json.loads(case.to_json())["account"] == acct
     out = export_csv(cfg.run_dir)
     nodes = pd.read_csv(out / "accounts.csv")
-    assert "score_gnn_sage:float" in nodes.columns
+    assert "score_gnn_gat:float" in nodes.columns
 
 
 def test_config_rejects_unknown_keys():

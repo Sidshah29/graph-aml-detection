@@ -94,7 +94,7 @@ def main() -> None:
                 cols[i % 2].image(str(path))
 
     with tab_queue:
-        model = st.selectbox("Rank by model", models, index=models.index("gnn_sage") if "gnn_sage" in models else 0)
+        model = st.selectbox("Rank by model", models, index=models.index("gnn_gat") if "gnn_gat" in models else 0)
         budget = st.slider("Analyst capacity (alerts)", 10, 500, 100, step=10)
         test = scores[scores["split"] == "test"].nlargest(budget, f"score_{model}")
         st.metric("Precision of this queue", f"{test['label'].mean():.1%}",
@@ -102,10 +102,10 @@ def main() -> None:
         st.dataframe(test[["account", f"score_{model}", "label"]], use_container_width=True, height=420)
 
     with tab_case:
-        default = int(scores.loc[scores["split"] == "test"].nlargest(1, "score_gnn_sage")["account"].iloc[0]) \
-            if "score_gnn_sage" in scores else 0
+        default = int(scores.loc[scores["split"] == "test"].nlargest(1, "score_gnn_gat")["account"].iloc[0]) \
+            if "score_gnn_gat" in scores else 0
         account = st.number_input("Account index", min_value=0, max_value=len(scores) - 1, value=default)
-        case = case_for(run, int(account), "gnn_sage" if "gnn_sage" in models else models[0])
+        case = case_for(run, int(account), "gnn_gat" if "gnn_gat" in models else models[0])
         st.subheader(f"Account {case['account_id']}  (ground truth: {'laundering' if case['label'] else 'clean'})")
         st.write(case["narrative"])
         c1, c2 = st.columns([1, 1])

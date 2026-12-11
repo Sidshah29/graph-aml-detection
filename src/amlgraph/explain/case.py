@@ -73,31 +73,31 @@ def _drivers(model_path: Path, feature_names: list[str], row: pd.DataFrame, k: i
 
 def evidence_subgraph(
     tx: pd.DataFrame, account: int, node_scores: np.ndarray, hops: int = 2, max_nodes: int = 25
-) -> tuple[list[int], pd.DataFrame]:
-    """Directed k-hop neighbourhood (both directions) pruned to the highest-scoring counterparties."""
+) -> tuple[list[int], pd.DataFrame, dict[str, int]]:
+    """k-hop neighbourhood (both directions): direct counterparties first, then the highest-scoring
+    2-hop accounts, plus unpruned counts of how much of the neighbourhood is high-risk."""
     pair = tx[["src", "dst"]].drop_duplicates()
     g = nx.from_pandas_edgelist(pair, "src", "dst", create_using=nx.DiGraph)
     if account not in g:
-        return [account], tx.iloc[0:0]
-    frontier, seen = {account}, {account}
-    for _ in range(hops):
-        nxt = set()
-        for u in frontier:
-            nxt.update(g.successors(u))
-            nxt.update(g.predecessors(u))
-        nxt -= seen
-        # Keep the expansion focused: carry forward only the most suspicious nodes.
-        ranked = sorted(nxt, key=lambda v: -node_scores[v])[: max_nodes]
-        seen.update(ranked)
-        frontier = set(ranked)
-    ranked_all = sorted(seen - {account}, key=lambda v: -node_scores[v])[: max_nodes - 1]
-    nodes = [account, *ranked_all]
+        return [account], tx.iloc[0:0], {"direct_counterparties": 0, "two_hop": 0, "two_hop_high_risk": 0}
+    und = g.to_undirected(as_view=True)
+    direct = set(und.neighbors(account))
+    full = set(nx.single_source_shortest_path_length(und, account, cutoff=hops)) - {account}
+    context = {
+        "direct_counterparties": len(direct),
+        "direct_high_risk": int(sum(node_scores[v] >= 0.5 for v in direct)),
+        "two_hop": len(full),
+        "two_hop_high_risk": int(sum(node_scores[v] >= 0.5 for v in full)),
+    }
+    # For display, keep the direct counterparties and 2-hop accounts with the highest scores.
+    ranked = sorted(full, key=lambda v: (v not in direct, -node_scores[v]))[: max_nodes - 1]
+    nodes = [account, *ranked]
     keep = set(nodes)
     edges = tx[tx["src"].isin(keep) & tx["dst"].isin(keep) & (tx["src"] != tx["dst"])]
-    return nodes, edges
+    return nodes, edges, context
 
 
-def build_case(run_dir: str | Path, account: int, score_model: str = "gnn_sage", top_k: int = 8) -> CaseFile:
+def build_case(run_dir: str | Path, account: int, score_model: str = "gnn_gat", top_k: int = 8) -> CaseFile:
     run_dir = Path(run_dir)
     tx = pd.read_parquet(run_dir / "data" / "transactions.parquet")
     accounts = pd.read_parquet(run_dir / "data" / "accounts.parquet")
@@ -115,7 +115,7 @@ def build_case(run_dir: str | Path, account: int, score_model: str = "gnn_sage",
     rules = [r for r, v in fired_row.items() if v]
     drivers = _drivers(run_dir / "xgb_graph.json", feature_names, feats.loc[[account]], top_k)
 
-    nodes, edges = evidence_subgraph(tx, account, scores[model_col].to_numpy())
+    nodes, edges, context = evidence_subgraph(tx, account, scores[model_col].to_numpy())
     node_rows = [
         {"account": int(n), "account_id": accounts.at[n, "account_id"], "score": float(scores.at[n, model_col]),
          "label": int(accounts.at[n, "label"]), "focal": bool(n == account)}
@@ -133,6 +133,7 @@ def build_case(run_dir: str | Path, account: int, score_model: str = "gnn_sage",
         "out_usd": float(own.loc[own["src"] == account, "amount_usd"].sum()),
         "first_seen": str(own["timestamp"].min()),
         "last_seen": str(own["timestamp"].max()),
+        **context,
     }
     case = CaseFile(
         account=int(account),
@@ -153,7 +154,6 @@ def build_case(run_dir: str | Path, account: int, score_model: str = "gnn_sage",
 
 def narrative(case: CaseFile, model: str) -> str:
     s = case.stats
-    risky = [n for n in case.subgraph_nodes if not n["focal"] and n["score"] >= 0.5]
     up = [d for d in case.top_drivers if d["contribution"] > 0][:3]
     parts = [
         f"Account {case.account_id} is ranked #{case.rank.get(model, 0)} by the {model} model "
@@ -161,13 +161,15 @@ def narrative(case: CaseFile, model: str) -> str:
         f"Between {s['first_seen'][:10]} and {s['last_seen'][:10]} it made or received {s['n_transactions']} "
         f"transactions: ${s['in_usd']:,.0f} in and ${s['out_usd']:,.0f} out.",
     ]
-    if up:
-        parts.append("Main risk drivers: " + "; ".join(f"{d['meaning']} ({d['value']:.2f})" for d in up) + ".")
-    if case.rules_fired:
-        parts.append("Scenario rules triggered: " + ", ".join(case.rules_fired) + ".")
-    else:
-        parts.append("No threshold scenario fired; the alert is driven by network context.")
-    if risky:
-        parts.append(f"{len(risky)} of {len(case.subgraph_nodes) - 1} counterparties within two hops are themselves "
-                     f"high-risk (score ≥ 0.5), consistent with a coordinated network rather than an isolated anomaly.")
+    xgb = case.scores.get("xgb_graph")
+    if xgb is not None and xgb < 0.5 <= case.scores.get(model, 0):
+        parts.append(f"On its own history the account looks ordinary (feature-based XGBoost score {xgb:.3f}); "
+                     "the alert is driven by who it transacts with.")
+    elif up:
+        parts.append("Feature-level risk drivers: " + "; ".join(f"{d['meaning']} ({d['value']:.2f})" for d in up) + ".")
+    parts.append("Scenario rules triggered: " + ", ".join(case.rules_fired) + "." if case.rules_fired
+                 else "No threshold scenario fired.")
+    if s.get("direct_counterparties"):
+        parts.append(f"{s['direct_high_risk']} of its {s['direct_counterparties']} direct counterparties and "
+                     f"{s['two_hop_high_risk']} of {s['two_hop']} accounts within two hops score ≥ 0.5.")
     return " ".join(parts)
