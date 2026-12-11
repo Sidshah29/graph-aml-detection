@@ -86,7 +86,7 @@ def main() -> None:
         for m, s in metrics["summary"].items():
             rows.append({"model": m, "PR-AUC": s["pr_auc"]["mean"], "recall@1%FPR": s["recall@fpr0.01"]["mean"],
                          "recall@5%FPR": s["recall@fpr0.05"]["mean"], "precision@100": s["precision@100"]["mean"]})
-        st.dataframe(pd.DataFrame(rows).set_index("model").style.format("{:.3f}"), use_container_width=True)
+        st.dataframe(pd.DataFrame(rows).set_index("model").style.format("{:.3f}"), width="stretch")
         cols = st.columns(2)
         for i, f in enumerate(["pr_curves", "recall_at_fpr", "recall_by_typology", "xgb_graph_importance"]):
             path = Path(run) / "figures" / f"{f}.png"
@@ -99,7 +99,7 @@ def main() -> None:
         test = scores[scores["split"] == "test"].nlargest(budget, f"score_{model}")
         st.metric("Precision of this queue", f"{test['label'].mean():.1%}",
                   help="Share of queued accounts that are truly laundering (test split only).")
-        st.dataframe(test[["account", f"score_{model}", "label"]], use_container_width=True, height=420)
+        st.dataframe(test[["account", f"score_{model}", "label"]], width="stretch", height=420)
 
     with tab_case:
         default = int(scores.loc[scores["split"] == "test"].nlargest(1, "score_gnn_gat")["account"].iloc[0]) \
@@ -111,13 +111,13 @@ def main() -> None:
         c1, c2 = st.columns([1, 1])
         with c1:
             st.markdown("**Model scores**")
-            st.dataframe(pd.DataFrame({"score": case["scores"], "rank": case["rank"]}), use_container_width=True)
+            st.dataframe(pd.DataFrame({"score": case["scores"], "rank": case["rank"]}), width="stretch")
             st.markdown("**Scenario rules fired:** " + (", ".join(case["rules_fired"]) or "none"))
             st.markdown("**Top drivers (TreeSHAP, log-odds)**")
-            st.dataframe(pd.DataFrame(case["top_drivers"]), use_container_width=True)
+            st.dataframe(pd.DataFrame(case["top_drivers"]), width="stretch")
         with c2:
             st.pyplot(draw_subgraph(case))
-            st.dataframe(pd.DataFrame(case["subgraph_edges"]), use_container_width=True, height=240)
+            st.dataframe(pd.DataFrame(case["subgraph_edges"]), width="stretch", height=240)
 
 
 if __name__ == "__main__":
