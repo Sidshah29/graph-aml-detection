@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amlgraph"
+version = "0.4.0"
+description = "Graph-based anti-money-laundering detection: transaction-graph construction, structural features, GraphSAGE/GAT and a reproducible benchmark against rule-based and tabular XGBoost baselines."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE.txt" }
+authors = [{ name = "Siddharth Shah" }]
+keywords = ["anti-money-laundering", "graph-neural-networks", "fraud-detection", "graphsage", "gat", "xgboost"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Intended Audience :: Financial and Insurance Industry",
+]
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "scipy>=1.11",
+  "scikit-learn>=1.4",
+  "xgboost>=2.0",
+  "networkx>=3.2",
+  "torch>=2.2",
+  "pyarrow>=15.0",
+  "pyyaml>=6.0",
+  "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+tune = ["optuna>=3.6"]
+app = ["streamlit>=1.32", "pyvis>=0.3"]
+neo4j = ["neo4j>=5.18"]
+dev = ["pytest>=8.0", "ruff>=0.4"]
+
+[project.scripts]
+amlgraph = "amlgraph.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
