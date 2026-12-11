@@ -109,12 +109,24 @@ between the best GNN and each baseline. Recall is also broken down by typology a
   standard public benchmark, but its full-size files are too large for CI. The simulator gives
   typology-level ground truth, controllable difficulty and a 1-minute end-to-end CI run.
 
+## Resolved design questions
+
+- **Cold-start accounts** (an open question in the original design: would low-degree nodes have
+  unstable embeddings?). Measured under the temporal split, new accounts with at most 5
+  counterparties are where the GNNs help *most*: recall at 1% FPR is 1.00 for both GNNs vs 0.22 for
+  XGBoost. A tabular fallback for low-degree nodes is therefore not needed. See
+  [RESULTS.md §5](docs/RESULTS.md#5-temporal-split).
+- **GraphSAGE vs GAT.** GAT costs about 4x the training time on CPU (356 s vs 93 s per run) but is
+  the better model by a wide margin (0.978 vs 0.911 PR-AUC). The attention analysis shows the gain
+  comes from localising laundering edges inside camouflaged accounts.
+
 ## Known limitations and next steps
 
 - **Static graph.** Edge timing enters only through edge attributes and pass-through features.
   Temporal GNNs (TGN) or time-respecting motif counts are the natural next step.
-- **Transductive evaluation.** The stratified split lets the model see test accounts' structure
-  but not their labels. `split.strategy: temporal` provides a harder, deployment-like evaluation.
+- **Transductive evaluation.** Both splits let the model see test accounts' structure (never their
+  labels). The temporal split adds distribution shift, but a fully inductive protocol, where the
+  graph is truncated at the training cut-off and new edges arrive later, is the next step.
 - **Simulator realism.** The confounders (payroll fan-out, merchant fan-in, legitimate reciprocity,
   large one-off purchases) are designed in, but this is not a calibrated replica of any bank. Treat
   absolute numbers as relative evidence between methods, not as production performance.
