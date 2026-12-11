@@ -1,0 +1,48 @@
+# Headline benchmark: 20K accounts, ~500K transactions, 60 days, 3 seeds.
+# Runs end-to-end on a laptop CPU (see docs/RESULTS.md for timings).
+name: sim-20k
+seed: 7
+output_dir: artifacts
+
+data:
+  source: simulator
+  simulator:
+    n_accounts: 20000
+    n_banks: 60
+    n_days: 60
+    n_schemes: 220
+    mule_pool_frac: 0.012
+    mule_reuse_prob: 0.55
+    structuring_prob: 0.45
+    camouflage_prob: 0.9
+    blend_in: 0.5
+
+split:
+  strategy: stratified
+  train_frac: 0.6
+  val_frac: 0.2
+
+features:
+  reporting_threshold_usd: 10000
+  betweenness_samples: 128
+
+xgb:
+  n_estimators: 600
+  max_depth: 6
+  learning_rate: 0.05
+
+gnn:
+  architectures: [sage, gat]
+  hidden_dim: 32
+  num_layers: 2
+  heads: 4
+  dropout: 0.2
+  lr: 0.005
+  epochs: 250
+  patience: 40
+
+eval:
+  fpr_targets: [0.01, 0.05, 0.10]
+  precision_at_k: [100, 250]
+  bootstrap: 1000
+  seeds: [0, 1, 2]

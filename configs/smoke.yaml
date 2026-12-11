@@ -1,0 +1,31 @@
+# Tiny end-to-end configuration used by CI and the integration test (< 1 minute on CPU).
+name: smoke
+seed: 3
+output_dir: artifacts
+
+data:
+  source: simulator
+  simulator:
+    n_accounts: 1500
+    n_banks: 12
+    n_days: 30
+    n_schemes: 40
+
+features:
+  betweenness_samples: 32
+
+xgb:
+  n_estimators: 80
+  early_stopping_rounds: 20
+
+gnn:
+  architectures: [sage, gat]
+  hidden_dim: 16
+  num_layers: 2
+  heads: 2
+  epochs: 25
+  patience: 10
+
+eval:
+  bootstrap: 50
+  seeds: [0, 1]

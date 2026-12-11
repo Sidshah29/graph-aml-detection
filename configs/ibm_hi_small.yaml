@@ -1,0 +1,32 @@
+# IBM AMLworld HI-Small (Altman et al., NeurIPS 2023). Download first:
+#   amlgraph download-ibm --dest data/raw            (needs a Kaggle API token)
+# or place HI-Small_Trans.csv / HI-Small_Patterns.txt in data/raw manually.
+# ~5M transactions: the structural-feature and GNN stages need ~16 GB RAM; set
+# data.ibm_max_rows to work on a prefix of the file on smaller machines.
+name: ibm-hi-small
+seed: 7
+output_dir: artifacts
+
+data:
+  source: ibm
+  ibm_path: data/raw/HI-Small_Trans.csv
+  ibm_patterns_path: data/raw/HI-Small_Patterns.txt
+  ibm_max_rows: null
+
+split:
+  strategy: temporal
+  train_frac: 0.6
+  val_frac: 0.2
+
+features:
+  betweenness_samples: 64
+
+gnn:
+  architectures: [sage, gat]
+  hidden_dim: 64
+  num_layers: 2
+  epochs: 300
+  patience: 40
+
+eval:
+  seeds: [0, 1, 2]
