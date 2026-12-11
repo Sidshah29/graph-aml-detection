@@ -168,7 +168,39 @@ for new accounts, graph context is the most reliable signal available, not the l
 
 ## 6. Robustness sweep
 
-_Pending: filled from `docs/results/robustness.csv`._
+How do the conclusions depend on the simulator's difficulty knobs? Each knob is varied in turn,
+with everything else at its default (blend-in 0.5, structuring 0.45, mule reuse 0.55). Each run uses
+a smaller world (8,000 accounts, 88 schemes), 2 seeds, and DirSAGE only, because DirGAT is too
+slow for a 9-world sweep on CPU. Raw data: [`results/robustness.csv`](results/robustness.csv).
+
+![robustness](results/robustness.png)
+
+| Knob | Value | Rules | XGB tabular | XGB + graph | DirSAGE | DirSAGE − best XGB |
+|---|---|---|---|---|---|---|
+| blend-in | 0.0 | 0.115 | 0.841 | 0.842 | **0.891** | +0.049 |
+| | 0.5 | 0.172 | 0.800 | 0.807 | **0.826** | +0.019 |
+| | 1.0 | 0.292 | 0.847 | 0.848 | **0.868** | +0.020 |
+| structuring share | 0.00 | 0.152 | 0.693 | 0.715 | **0.793** | +0.078 |
+| | 0.45 | 0.172 | 0.800 | 0.807 | **0.826** | +0.019 |
+| | 0.90 | 0.238 | 0.901 | **0.911** | 0.886 | −0.025 |
+| mule reuse | 0.00 | 0.186 | **0.862** | 0.855 | 0.855 | −0.007 |
+| | 0.55 | 0.172 | 0.800 | 0.807 | **0.826** | +0.019 |
+| | 0.90 | 0.193 | 0.751 | 0.752 | **0.846** | +0.094 |
+
+What the sweep says, including where the GNN does *not* win:
+
+- **The graph model's advantage depends on the threat.** It is largest when laundering leaves no
+  amount-level trace (no structuring: +0.078) and when mule networks are densely reused (+0.094).
+  These are the regimes that sophisticated, professionally organised laundering pushes towards.
+- **When most schemes structure their amounts, XGBoost is as good or better** (−0.025 at 90%
+  structuring). Near-threshold counts are a strong per-account signal, and trees use them
+  directly. With isolated one-off schemes (mule reuse 0) the two are tied. A production system
+  should therefore *ensemble* the two, not replace one with the other.
+- **XGBoost degrades as mule reuse grows** (0.862 → 0.751). DirSAGE does not (0.855 → 0.846),
+  because reused mules are exactly what neighbourhood aggregation exploits.
+- **The rule engine never exceeds 0.30 PR-AUC** in any setting.
+- These are single-world, 2-seed runs at 40% scale. Differences under about 0.02 are within noise
+  (compare the 3-seed spreads in section 1).
 
 ## 7. Runtime (4-core CPU, mean per seed)
 

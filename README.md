@@ -44,6 +44,11 @@ Simulated world of 20,000 accounts, 502,293 transactions over 60 days, eight lau
 - **The attention is interpretable.** On test mules whose histories mix laundering and normal
   activity, DirGAT puts 2.2-3.3× the uniform share of attention on the laundering transfers, without
   ever seeing edge labels.
+- **The win has limits, and they are reported.** In a robustness sweep, XGBoost matches or beats
+  DirSAGE when 90% of schemes structure their amounts just under the reporting threshold (a strong
+  per-account signal), and when there is no mule reuse. The graph advantage is largest when
+  amounts leave no trace and mule networks are densely reused
+  ([RESULTS §6](docs/RESULTS.md#6-robustness-sweep)).
 
 <p align="center">
   <img src="docs/results/sim-20k/figures/recall_at_fpr.png" width="49%"/>
@@ -150,6 +155,7 @@ amlgraph benchmark -c configs/ibm_hi_small.yaml
 - [ ] Full IBM AMLworld HI-Small run (needs about 16 GB RAM) and LI/HI-Medium with neighbour sampling
 - [ ] Temporal GNN (time-respecting message passing) and inductive evaluation on unseen accounts
 - [ ] Edge-level (transaction) classification head alongside account scoring
+- [ ] Stacked GNN + XGBoost ensemble (the sweep shows they win in different regimes) and score calibration
 
 ## References
 

@@ -1,9 +1,10 @@
 """Robustness sweep: how does each detector degrade as launderers hide better?
 
-Varies one simulator knob at a time (blend-in strength, structuring rate) on a smaller world and
+Varies one simulator knob at a time (blend-in strength, structuring share, mule reuse) on a smaller world and
 records test PR-AUC / recall@1%FPR for the rule engine, both XGBoost variants and DirSAGE.
 
     python scripts/robustness_sweep.py --out docs/results/robustness.csv
+    python scripts/robustness_sweep.py --plot-only --out docs/results/robustness.csv
 """
 
 from __future__ import annotations
@@ -31,13 +32,50 @@ SWEEPS = {
 }
 
 
+def plot(csv: str) -> Path:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from amlgraph.evaluation.report import INK, INK2, LABELS, PALETTE, _style
+
+    df = pd.read_csv(csv)
+    agg = df.groupby(["knob", "value", "model"])["pr_auc"].agg(["mean", "std"]).reset_index()
+    titles = {"blend_in": "Blend-in strength", "structuring_prob": "Share of structured schemes",
+              "mule_reuse_prob": "Mule reuse probability"}
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), dpi=150, sharey=True)
+    for ax, knob in zip(axes, titles, strict=True):
+        sub = agg[agg["knob"] == knob]
+        for model in ["rules", "xgb_tabular", "xgb_graph", "gnn_sage"]:
+            m = sub[sub["model"] == model]
+            ax.plot(m["value"], m["mean"], marker="o", markersize=5, linewidth=2, color=PALETTE[model],
+                    label=LABELS[model])
+        ax.set_title(titles[knob], color=INK, fontsize=10, loc="left")
+        ax.set_xticks(sorted(sub["value"].unique()))
+        _style(ax)
+    axes[0].set_ylabel("Test PR-AUC (mean of 2 seeds)", color=INK)
+    axes[0].set_ylim(0, 1)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=8, labelcolor=INK2)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    out = Path(csv).with_suffix(".png")
+    fig.savefig(out)
+    plt.close(fig)
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--accounts", type=int, default=8000)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1])
     parser.add_argument("--out", default="artifacts/robustness.csv")
+    parser.add_argument("--plot-only", action="store_true", help="only re-plot an existing CSV")
     args = parser.parse_args()
+    if args.plot_only:
+        print(plot(args.out))
+        return
     setup_logging("WARNING")
     rows = []
     for knob, values in SWEEPS.items():
@@ -64,6 +102,7 @@ def main() -> None:
     out.to_csv(args.out, index=False)
     summary = out.groupby(["knob", "value", "model"])[["pr_auc", "recall@fpr0.01"]].mean().unstack("model")
     print(summary.round(3).to_string())
+    print(plot(args.out))
 
 
 if __name__ == "__main__":
