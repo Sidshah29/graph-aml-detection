@@ -1,0 +1,19 @@
+{
+  "edges": 247158,
+  "laundering_edges": 2337,
+  "test_positive_accounts": 225,
+  "incoming_channel": {
+    "nodes_with_mixed_edges": 132,
+    "mean_count_share": 0.3145184961447489,
+    "mean_attention_share": 0.5895570516586304,
+    "median_lift": 2.1955807010332746,
+    "frac_nodes_attention_above_uniform": 1.0
+  },
+  "outgoing_channel": {
+    "nodes_with_mixed_edges": 142,
+    "mean_count_share": 0.21743930136521675,
+    "mean_attention_share": 0.559590220451355,
+    "median_lift": 3.2757387459278107,
+    "frac_nodes_attention_above_uniform": 1.0
+  }
+}

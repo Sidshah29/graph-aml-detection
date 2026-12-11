@@ -1,0 +1,11 @@
+{
+  "n_transactions": 502293,
+  "n_accounts": 20000,
+  "n_banks": 60,
+  "laundering_tx_rate": 0.004654653757866425,
+  "laundering_account_rate": 0.0562,
+  "n_laundering_tx": 2338,
+  "n_laundering_accounts": 1124,
+  "span_days": 59.99791666666667,
+  "total_volume_usd": 311783124.82
+}
